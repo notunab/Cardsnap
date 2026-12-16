@@ -90,6 +90,7 @@ namespace CardSnap.Api.Controllers
                 Address = request.Address,
                 Notes = request.Notes,
                 RawOcrText = request.RawOcrText,
+                Photo = request.Photo,
                 CreatedAt = DateTimeOffset.UtcNow,
                 UpdatedAt = DateTimeOffset.UtcNow
             };
@@ -138,6 +139,7 @@ namespace CardSnap.Api.Controllers
             contact.Address = request.Address;
             contact.Notes = request.Notes;
             contact.RawOcrText = request.RawOcrText;
+            contact.Photo = request.Photo ?? contact.Photo;
             contact.UpdatedAt = DateTimeOffset.UtcNow;
 
             await _context.SaveChangesAsync();
@@ -187,5 +189,6 @@ namespace CardSnap.Api.Controllers
         public string? Address { get; set; }
         public string? Notes { get; set; }
         public string? RawOcrText { get; set; }
+        public string? Photo { get; set; }
     }
 }

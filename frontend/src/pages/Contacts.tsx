@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Check, Mail, Pencil, Phone, Search, Trash2, Users, X } from "lucide-react";
 import { actions, useCardSnap } from "./Home";
 import type { Contact } from "./Home";
+import { saveToPhone } from "../services/vcard";
 
 /* ---------- Page ---------- */
 export default function Contacts() {
@@ -9,6 +10,7 @@ export default function Contacts() {
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState<Contact | null>(null);
   const [deleting, setDeleting] = useState<Contact | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -69,8 +71,23 @@ export default function Contacts() {
         ) : (
           <ul className="ct-list">
             {filtered.map((c) => (
-              <li key={c.id} className="ct-card ct-item">
-                <span className="ct-avatar">{initials(c.name)}</span>
+              <li key={c.id} className="ct-card ct-item" style={{ flexWrap: "wrap", alignContent: "space-between" }}>
+                {c.photo ? (
+                  <button
+                    type="button"
+                    onClick={() => setPreview(c.photo)}
+                    aria-label={`View card photo of ${c.name}`}
+                    style={{ padding: 0, border: 0, background: "none", cursor: "zoom-in", flex: "none" }}
+                  >
+                    <img
+                      src={c.photo}
+                      alt=""
+                      style={{ width: 80, height: 52, objectFit: "cover", borderRadius: 8, display: "block" }}
+                    />
+                  </button>
+                ) : (
+                  <span className="ct-avatar">{initials(c.name)}</span>
+                )}
 
                 <div className="ct-info">
                   <p className="ct-name">{c.name}</p>
@@ -104,13 +121,22 @@ export default function Contacts() {
                     <Trash2 size={17} />
                   </button>
                 </div>
+
+                <button
+                  onClick={() => saveToPhone(c)}
+                  style={{ width: "100%", padding: "10px", borderRadius: 10, background: "#064e3b", color: "#fff", fontWeight: 600, textAlign: "center" }}
+                >
+                  Save to phone
+                </button>
               </li>
             ))}
           </ul>
         )}
       </div>
 
-      {editing && <EditDialog contact={editing} onClose={() => setEditing(null)} />}
+      {editing && (
+        <EditDialog contact={editing} onClose={() => setEditing(null)} onPreview={setPreview} />
+      )}
 
       {deleting && (
         <Modal onClose={() => setDeleting(null)}>
@@ -125,26 +151,43 @@ export default function Contacts() {
             <button
               className="ct-btn ct-btn-danger"
               onClick={async () => {
-        try {
-            await actions.deleteContact(deleting.id);
-            setDeleting(null);
-        } catch (error) {
-            console.error("Failed to delete contact:", error);
-            alert("Could not delete contact. Please try again.");
-        }
-        }}
+                try {
+                  await actions.deleteContact(deleting.id);
+                  setDeleting(null);
+                } catch (error) {
+                  console.error("Failed to delete contact:", error);
+                  alert("Could not delete contact. Please try again.");
+                }
+              }}
             >
               <Trash2 size={16} /> Delete
             </button>
           </div>
         </Modal>
       )}
+
+      {preview && (
+        <div className="ct-lightbox" onClick={() => setPreview(null)}>
+          <button className="ct-lightbox-close" aria-label="Close photo" onClick={() => setPreview(null)}>
+            <X size={20} />
+          </button>
+          <img src={preview} alt="Visiting card" onClick={(e) => e.stopPropagation()} />
+        </div>
+      )}
     </div>
   );
 }
 
 /* ---------- Edit dialog ---------- */
-function EditDialog({ contact, onClose }: { contact: Contact; onClose: () => void }) {
+function EditDialog({
+  contact,
+  onClose,
+  onPreview,
+}: {
+  contact: Contact;
+  onClose: () => void;
+  onPreview: (url: string) => void;
+}) {
   const [form, setForm] = useState({
     name: contact.name,
     designation: contact.designation ?? "",
@@ -159,28 +202,38 @@ function EditDialog({ contact, onClose }: { contact: Contact; onClose: () => voi
     setForm((f) => ({ ...f, [k]: e.target.value }));
 
   const save = async () => {
-  setTouched(true);
-  if (!form.name.trim()) return;
+    setTouched(true);
+    if (!form.name.trim()) return;
 
-  try {
-    await actions.updateContact(contact.id, {
-      name: form.name.trim(),
-      designation: form.designation.trim(),
-      company: form.company.trim(),
-      phone: form.phone.trim(),
-      email: form.email.trim(),
-    });
+    try {
+      await actions.updateContact(contact.id, {
+        name: form.name.trim(),
+        designation: form.designation.trim(),
+        company: form.company.trim(),
+        phone: form.phone.trim(),
+        email: form.email.trim(),
+        address: form.address.trim(),
+        // Send the existing photo back so an update never wipes it
+        photo: contact.photo,
+      });
 
-    onClose();
-  } catch (error) {
-    console.error("Failed to update contact:", error);
-    alert("Could not update contact. Please try again.");
-  }
-};
+      onClose();
+    } catch (error) {
+      console.error("Failed to update contact:", error);
+      alert("Could not update contact. Please try again.");
+    }
+  };
 
   return (
     <Modal onClose={onClose}>
       <h2 className="ct-modal-title">Edit contact</h2>
+
+      {contact.photo && (
+        <button type="button" className="ct-edit-photo" onClick={() => onPreview(contact.photo)}>
+          <img src={contact.photo} alt="Visiting card" />
+          <span>Tap to enlarge</span>
+        </button>
+      )}
 
       <div className="ct-form">
         <label className={`ct-field ${touched && !form.name.trim() ? "ct-invalid" : ""}`}>
@@ -276,7 +329,8 @@ const styles = `
 .ct-role{margin:3px 0 0;font-size:14px;color:var(--ink-2)}
 .ct-meta{display:flex;flex-direction:column;gap:6px;margin-top:12px}
 .ct-meta a{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--ink-2);text-decoration:none;overflow-wrap:anywhere}
-.ct-meta a:hover{color:var(--brand-600)}\n.ct-address{font-size:13px;color:var(--ink-2);line-height:1.45;overflow-wrap:anywhere}
+.ct-meta a:hover{color:var(--brand-600)}
+.ct-address{font-size:13px;color:var(--ink-2);line-height:1.45;overflow-wrap:anywhere}
 .ct-actions{display:flex;gap:4px;flex:none}
 .ct-icon{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;color:var(--ink-2)!important}
 .ct-icon:hover{background:var(--brand-50);color:var(--brand-600)!important}
@@ -318,9 +372,6 @@ const styles = `
 .ct-field{display:flex;flex-direction:column;gap:7px}
 .ct-field span{font-size:13px;font-weight:600;color:#475569}
 .ct-field b{color:#dc2626}
-.ct-field{display:flex;flex-direction:column;gap:7px}
-.ct-field span{font-size:13px;font-weight:600;color:#475569}
-.ct-field b{color:#dc2626}
 .ct-field em{font-style:normal;font-size:12px;color:#dc2626}
 .ct-field input{width:100%;height:44px;padding:0 14px;border:1px solid #e5e7eb;border-radius:10px;font:inherit;font-size:15px;outline:0;transition:border-color .15s,box-shadow .15s}
 .ct-field input:focus{border-color:#047857;box-shadow:0 0 0 3px #d1fae5}
@@ -333,6 +384,16 @@ const styles = `
 .ct-btn-danger:hover{background:#b91c1c}
 .ct-btn-ghost{background:#fff;border:1px solid #e5e7eb!important;color:#475569!important}
 .ct-btn-ghost:hover{background:#f8fafc}
+
+/* Card photo inside the edit form */
+.ct-modal button.ct-edit-photo{display:block;width:100%;margin-top:14px;padding:0;border:1px solid #e5e7eb;border-radius:12px;overflow:hidden;background:#f8fafc;cursor:zoom-in;text-align:center}
+.ct-edit-photo img{display:block;width:100%;max-height:180px;object-fit:contain}
+.ct-edit-photo span{display:block;padding:6px;font-size:12px;color:#475569}
+
+/* Enlarged photo preview */
+.ct-lightbox{position:fixed;inset:0;z-index:200;background:rgba(15,23,42,.75);display:grid;place-items:center;padding:20px;cursor:zoom-out}
+.ct-lightbox img{max-width:min(90vw,720px);max-height:80vh;object-fit:contain;background:#fff;border-radius:14px;box-shadow:0 24px 64px rgba(0,0,0,.4);cursor:default}
+.ct-page button.ct-lightbox-close{position:absolute;top:16px;right:16px;width:40px;height:40px;border-radius:50%;background:#fff;color:#0f172a;display:grid;place-items:center}
 
 @media (max-width:900px){
   .ct-container{padding:0 20px}

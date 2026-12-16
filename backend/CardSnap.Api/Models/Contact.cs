@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations.Schema;
 
 namespace CardSnap.Api.Models;
 
@@ -13,6 +14,10 @@ public class Contact
     public string? Address { get; set; }
     public string? Notes { get; set; }
     public string? RawOcrText { get; set; }
+
+    [Column("photo")]
+    public string? Photo { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
 }

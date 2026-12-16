@@ -25,6 +25,8 @@ builder.Services.AddCors(options =>
               .AllowAnyMethod();
     });
 });
+builder.Services.AddCors(o => o.AddPolicy("PhoneTest", p =>
+    p.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod()));
 var app = builder.Build();
 
 // Configure HTTP pipeline
@@ -32,8 +34,8 @@ if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
 }
-app.UseCors("AllowCardSnapFrontend");
-app.UseHttpsRedirection();
+app.UseCors("PhoneTest");
+
 
 app.UseAuthorization();
 

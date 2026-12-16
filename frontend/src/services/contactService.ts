@@ -1,6 +1,4 @@
-
-const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL || "http://localhost:5051";
+const API_BASE_URL = `http://${window.location.hostname}:5051`;
 
 export interface ContactInput {
   name: string;
@@ -9,6 +7,7 @@ export interface ContactInput {
   phone?: string;
   email?: string;
   address?: string;
+  photo?: string;
 }
 
 export interface Contact {
@@ -19,6 +18,7 @@ export interface Contact {
   phone: string;
   email: string;
   address: string;
+  photo: string;
   createdAt: number;
 }
 
@@ -32,17 +32,13 @@ function mapContact(row: any): Contact {
     phone: row.phone ?? row.Phone ?? "",
     email: row.email ?? row.Email ?? "",
     address: row.address ?? row.Address ?? "",
-    createdAt: new Date(
-      row.createdAt ?? row.CreatedAt ?? Date.now()
-    ).getTime(),
+    photo: row.photo ?? row.Photo ?? "",
+    createdAt: new Date(row.createdAt ?? row.CreatedAt ?? Date.now()).getTime(),
   };
 }
 
 // Common API request handler
-async function apiRequest(
-  endpoint: string,
-  options: RequestInit = {}
-) {
+async function apiRequest(endpoint: string, options: RequestInit = {}) {
   const response = await fetch(`${API_BASE_URL}${endpoint}`, {
     ...options,
     headers: {
@@ -53,9 +49,7 @@ async function apiRequest(
 
   if (!response.ok) {
     const errorText = await response.text();
-    throw new Error(
-      errorText || `API request failed: ${response.status}`
-    );
+    throw new Error(errorText || `API request failed: ${response.status}`);
   }
 
   if (response.status === 204) {
@@ -68,19 +62,15 @@ async function apiRequest(
 // GET: Fetch all contacts
 export async function getContacts(): Promise<Contact[]> {
   const data = await apiRequest("/api/contacts");
-
   return (data ?? []).map(mapContact);
 }
 
 // POST: Add a new contact
-export async function addContact(
-  contact: ContactInput
-): Promise<Contact> {
+export async function addContact(contact: ContactInput): Promise<Contact> {
   const data = await apiRequest("/api/contacts", {
     method: "POST",
     body: JSON.stringify(contact),
   });
-
   return mapContact(data.contact ?? data);
 }
 
@@ -89,23 +79,16 @@ export async function updateContact(
   id: string,
   contact: Partial<ContactInput>
 ): Promise<Contact> {
-  const data = await apiRequest(
-    `/api/contacts/${encodeURIComponent(id)}`,
-    {
-      method: "PUT",
-      body: JSON.stringify(contact),
-    }
-  );
-
+  const data = await apiRequest(`/api/contacts/${encodeURIComponent(id)}`, {
+    method: "PUT",
+    body: JSON.stringify(contact),
+  });
   return mapContact(data.contact ?? data);
 }
 
 // DELETE: Delete a contact
 export async function deleteContact(id: string): Promise<void> {
-  await apiRequest(
-    `/api/contacts/${encodeURIComponent(id)}`,
-    {
-      method: "DELETE",
-    }
-  );
+  await apiRequest(`/api/contacts/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+  });
 }

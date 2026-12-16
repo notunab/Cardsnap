@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { createWorker, PSM } from "tesseract.js";
 import CameraCapture from "../components/CameraCapture";
+import { cropCard, shrinkPhoto } from "../services/cropCard";
 import {
   getContacts,
   addContact as addContactToSupabase,
@@ -49,6 +50,7 @@ interface Contact {
   phone?: string;
   email?: string;
   address?: string;
+  photo?: string;
   createdAt: number;
 }
 
@@ -1318,13 +1320,15 @@ function ScanScreen({ onDone, onCancel }: ScanProps) {
     }
   }
 
-  async function handleFile(file: File | undefined) {
-    if (!file) return;
+    async function handleFile(original: File | undefined) {
+    if (!original) return;
     setError(null);
     setRawText("");
-    setImageUrl(URL.createObjectURL(file));
     setProgress(0);
     setStep("reading");
+
+    const file = await cropCard(original);
+    setImageUrl(URL.createObjectURL(file));
 
     try {
       const chosen = LANGUAGE_OPTIONS.find((o) => o.key === lang) ?? LANGUAGE_OPTIONS[0];
@@ -1457,6 +1461,7 @@ function ScanScreen({ onDone, onCancel }: ScanProps) {
         phone: form.phone.trim(),
         email: form.email.trim(),
         address: form.address.trim(),
+        photo: imageUrl ? await shrinkPhoto(imageUrl) : "",
       });
       onDone?.();
     } catch (err) {
